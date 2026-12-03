@@ -10,9 +10,12 @@ if (preloader) {
   );
 
   let loadedImages = 0;
+  let isFinished = false;
   const totalImages = pageImages.length;
 
   function updateLoadingProgress() {
+    if (isFinished) return;
+
     const percentage = totalImages
       ? Math.min(99, Math.round((loadedImages / totalImages) * 100))
       : 90;
@@ -28,6 +31,9 @@ if (preloader) {
   }
 
   function finishLoading() {
+    if (isFinished) return;
+    isFinished = true;
+
     if (loadingPercent) {
       loadingPercent.textContent = "100%";
     }
@@ -64,6 +70,7 @@ if (preloader) {
     finishLoading();
   } else {
     window.addEventListener("load", finishLoading, { once: true });
+    window.setTimeout(finishLoading, 3500);
   }
 }
 
@@ -73,10 +80,14 @@ const themeToggle = document.getElementById("themeToggle");
 const menuToggle = document.getElementById("menuToggle");
 const mobileMenu = document.getElementById("mobileMenu");
 
-themeToggle?.addEventListener("click", () => {
-  document.body.classList.toggle("dark-mode");
+if (localStorage.getItem("theme") === "dark") {
+  document.body.classList.add("dark-mode");
+  themeToggle?.setAttribute("aria-label", "Switch to light theme");
+}
 
-  const isDark = document.body.classList.contains("dark-mode");
+themeToggle?.addEventListener("click", () => {
+  const isDark = document.body.classList.toggle("dark-mode");
+  localStorage.setItem("theme", isDark ? "dark" : "light");
 
   themeToggle.setAttribute(
     "aria-label",
@@ -233,6 +244,58 @@ if (projectTrack) {
   updateCarousel();
 }
 
+/* ARCHIVE TILE CAROUSELS */
+
+document.querySelectorAll(".tile-carousel").forEach((carousel) => {
+  const track = carousel.querySelector(".tile-carousel-track");
+  const items = Array.from(carousel.querySelectorAll(".tile-carousel-item"));
+  const prevBtn = carousel.querySelector(".tile-prev");
+  const nextBtn = carousel.querySelector(".tile-next");
+  const countEl = carousel.querySelector(".tile-carousel-count");
+
+  if (!track || !items.length) return;
+
+  let scrollTimer;
+
+  function updateCount() {
+    if (!countEl) return;
+
+    const trackLeft = track.scrollLeft;
+    let closestIndex = 0;
+    let closestDistance = Infinity;
+
+    items.forEach((item, index) => {
+      const distance = Math.abs(item.offsetLeft - items[0].offsetLeft - trackLeft);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestIndex = index;
+      }
+    });
+
+    countEl.textContent =
+      String(closestIndex + 1).padStart(2, "0") +
+      " / " +
+      String(items.length).padStart(2, "0");
+  }
+
+  prevBtn?.addEventListener("click", () => {
+    const step = track.clientWidth * 0.85;
+    track.scrollBy({ left: -step, behavior: "smooth" });
+  });
+
+  nextBtn?.addEventListener("click", () => {
+    const step = track.clientWidth * 0.85;
+    track.scrollBy({ left: step, behavior: "smooth" });
+  });
+
+  track.addEventListener("scroll", () => {
+    window.clearTimeout(scrollTimer);
+    scrollTimer = window.setTimeout(updateCount, 80);
+  });
+
+  updateCount();
+});
+
 /* MORE WORK LIGHTBOX */
 
 const workLightbox = document.getElementById("workLightbox");
@@ -276,18 +339,20 @@ function openWorkLightbox(type, src) {
   document.body.style.overflow = "hidden";
 }
 
-/* MORE WORK GRID AND LANDSCAPE MEDIA LIGHTBOX */
+/* MORE WORK GRID, MEDIA & TILE CAROUSEL LIGHTBOX */
 
-document.querySelectorAll(".more-work-item, .more-work-media-item").forEach((item) => {
-  item.addEventListener("click", () => {
-    const type = item.dataset.type;
-    const src = item.dataset.src;
+document
+  .querySelectorAll(".more-work-item, .more-work-media-item, .tile-carousel-item")
+  .forEach((item) => {
+    item.addEventListener("click", () => {
+      const type = item.dataset.type;
+      const src = item.dataset.src;
 
-    if (!src) return;
+      if (!src) return;
 
-    openWorkLightbox(type, src);
+      openWorkLightbox(type, src);
+    });
   });
-});
 
 function closeWorkLightbox() {
   if (!workLightbox || !lightboxContent) return;
